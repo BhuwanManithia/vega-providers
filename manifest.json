@@ -3,7 +3,7 @@
     "display_name": "Stremio Bridge",
     "value": "stremio-bridge",
     "version": "1.0",
-    "icon": "",
+    "icon": "https://raw.githubusercontent.com/BhuwanManithia/vega-providers/main/logo.svg",
     "type": "global",
     "hasSettings": true,
     "disabled": false
