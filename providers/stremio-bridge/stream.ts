@@ -1,6 +1,15 @@
 import { Stream, ProviderContext } from "../types";
 import { getAllAddonUrls, normalizeBaseUrl } from "./helpers";
 
+const cleanLink = (link: string): string => {
+  let id = link.trim();
+  if (id.includes("|")) {
+    const parts = id.split("|");
+    id = parts[parts.length - 1];
+  }
+  return id;
+};
+
 export const getStream = async function ({
   link,
   type,
@@ -15,15 +24,15 @@ export const getStream = async function ({
 }): Promise<Stream[]> {
   const { axios, commonHeaders } = providerContext;
   const addons = await getAllAddonUrls(providerContext);
-
   if (addons.length === 0) return [];
 
   const stremioType = type === "series" ? "series" : "movie";
+  const cleanId = cleanLink(link);
   const allStreams: Stream[] = [];
 
   for (const addon of addons) {
     const baseUrl = normalizeBaseUrl(addon.url);
-    const streamUrl = `${baseUrl}/stream/${stremioType}/${encodeURIComponent(link)}.json`;
+    const streamUrl = `${baseUrl}/stream/${stremioType}/${encodeURIComponent(cleanId)}.json`;
 
     try {
       const res = await axios.get(streamUrl, {
