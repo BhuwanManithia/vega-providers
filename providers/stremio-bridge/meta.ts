@@ -1,4 +1,4 @@
-import { EpisodeLink, Info, ProviderContext } from "../types";
+import { Info, ProviderContext } from "../types";
 import { getAllAddonUrls, normalizeBaseUrl } from "./helpers";
 
 const CINEMETA_BASE = "https://v3-cinemeta.strem.io";
@@ -26,7 +26,6 @@ const fetchMetaFromSources = async (
     ? [preferredType, preferredType === "series" ? "movie" : "series"]
     : ["movie", "series"];
 
-  // 1. Cinemeta
   for (const t of types) {
     try {
       const url = `${CINEMETA_BASE}/meta/${t}/${encodeURIComponent(id)}.json`;
@@ -37,7 +36,6 @@ const fetchMetaFromSources = async (
     } catch {}
   }
 
-  // 2. Configured Stremio addons
   const addons = await getAllAddonUrls(providerContext);
   for (const addon of addons) {
     const baseUrl = normalizeBaseUrl(addon.url);
@@ -82,20 +80,8 @@ export const getMeta = async function ({
       imdbId: id.startsWith("tt") ? id.split(":")[0] : "",
       type: isSeries ? "series" : "movie",
       linkList: isSeries
-        ? [
-            {
-              title: "Episodes",
-              quality: "Auto",
-              episodesLink: id,
-            },
-          ]
-        : [
-            {
-              title: "Stremio Streams",
-              quality: "Auto",
-              directLinks: [{ title: "Play Now", link: id, type: "movie" }],
-            },
-          ],
+        ? [{ title: "Episodes", episodesLink: `series|${id}` }]
+        : [{ title: "Stremio Streams", quality: "Auto", directLinks: [{ title: "Play Now", link: id, type: "movie" }] }],
     };
   }
 
@@ -117,61 +103,7 @@ export const getMeta = async function ({
     cast: Array.isArray(meta.cast) ? meta.cast : [],
     rating: meta.imdbRating ? String(meta.imdbRating) : undefined,
     linkList: isSeries
-      ? [
-          {
-            title: "Episodes",
-            quality: "Auto",
-            episodesLink: id,
-          },
-        ]
-      : [
-          {
-            title: "Stremio Streams",
-            quality: "Auto",
-            directLinks: [
-              {
-                title: `Play ${meta.name || "Now"}`,
-                link: id,
-                type: "movie",
-              },
-            ],
-          },
-        ],
+      ? [{ title: "Episodes", episodesLink: `series|${id}` }]
+      : [{ title: "Stremio Streams", quality: "Auto", directLinks: [{ title: `Play ${meta.name || "Now"}`, link: id, type: "movie" }] }],
   };
-};
-
-export const getEpisodeLinks = async function ({
-  url,
-  providerContext,
-}: {
-  url: string;
-  providerContext: ProviderContext;
-}): Promise<EpisodeLink[]> {
-  const id = extractId(url);
-  const found = await fetchMetaFromSources(id, providerContext, "series");
-
-  if (found && Array.isArray(found.meta?.videos) && found.meta.videos.length > 0) {
-    const poster = found.meta.poster || found.meta.background || undefined;
-    return found.meta.videos.map((v: any) => {
-      const season = v.season ?? 1;
-      const episode = v.episode ?? 1;
-      const epTitle = v.title || v.name || "";
-      const label = `S${season} E${episode}${epTitle ? ` - ${epTitle}` : ""}`;
-      const epLink = v.id || `${id}:${season}:${episode}`;
-      return {
-        title: label,
-        link: epLink,
-        description: v.overview || undefined,
-        image: v.thumbnail || poster,
-      };
-    });
-  }
-
-  return [
-    {
-      title: "S1 E1",
-      link: `${id}:1:1`,
-      description: "Episode 1",
-    },
-  ];
 };
