@@ -1,11 +1,11 @@
 import { Stream, ProviderContext } from "../types";
+import { getAllAddonUrls, normalizeBaseUrl } from "./helpers";
 
 export const getStream = async function ({
   link,
   type,
   signal,
   providerContext,
-  isDownload,
 }: {
   link: string;
   type: string;
@@ -13,24 +13,16 @@ export const getStream = async function ({
   providerContext: ProviderContext;
   isDownload?: boolean;
 }): Promise<Stream[]> {
-  const { axios, commonHeaders, kvStore } = providerContext;
+  const { axios, commonHeaders } = providerContext;
+  const addons = await getAllAddonUrls(providerContext);
 
-  const rawUrls = ((await kvStore.get<string>("stremioUrls")) || "").trim();
-  if (!rawUrls) {
-    console.warn("Stremio Bridge: Koi Stremio URL settings mein configured nahi hai.");
-    return [];
-  }
-
-  const urlList = rawUrls
-    .split(/[\n,]+/)
-    .map((u) => u.trim())
-    .filter((u) => u.startsWith("http"));
+  if (addons.length === 0) return [];
 
   const stremioType = type === "series" ? "series" : "movie";
   const allStreams: Stream[] = [];
 
-  for (const manifestUrl of urlList) {
-    const baseUrl = manifestUrl.replace(/\/manifest\.json$/i, "").replace(/\/$/, "");
+  for (const addon of addons) {
+    const baseUrl = normalizeBaseUrl(addon.url);
     const streamUrl = `${baseUrl}/stream/${stremioType}/${encodeURIComponent(link)}.json`;
 
     try {
@@ -59,15 +51,16 @@ export const getStream = async function ({
         }
 
         allStreams.push({
-          server: s.name || "Stremio",
+          server: addon.name || "Stremio",
           link: streamLink,
           type: streamType,
           quality,
+          tag: s.name || undefined,
           headers: s.behaviorHints?.proxyHeaders?.request || undefined,
         });
       }
     } catch (e) {
-      console.error(`Stremio Bridge fetch failed for ${baseUrl}:`, e);
+      console.error(`Stremio Bridge fetch failed for ${addon.name}:`, e);
     }
   }
 

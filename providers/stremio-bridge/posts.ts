@@ -1,4 +1,5 @@
 import { Post, ProviderContext } from "../types";
+import { getAllAddonUrls, normalizeBaseUrl } from "./helpers";
 
 const CINEMETA_BASE = "https://v3-cinemeta.strem.io";
 
@@ -22,6 +23,29 @@ export const getPosts = async function ({
   providerContext: ProviderContext;
 }): Promise<Post[]> {
   const { axios, commonHeaders } = providerContext;
+
+  if (filter.startsWith("addon|")) {
+    const [, addonId, cType, cId] = filter.split("|");
+    const addons = await getAllAddonUrls(providerContext);
+    const target = addons.find((a) => a.id === addonId);
+    if (!target) return [];
+
+    const baseUrl = normalizeBaseUrl(target.url);
+    const skip = page > 1 ? (page - 1) * 50 : 0;
+    const url = skip > 0
+      ? `${baseUrl}/catalog/${cType}/${cId}/skip=${skip}.json`
+      : `${baseUrl}/catalog/${cType}/${cId}.json`;
+
+    try {
+      const res = await axios.get(url, { signal, headers: { ...commonHeaders } });
+      const metas = res.data?.metas || [];
+      return metas.map(mapMetaToPost);
+    } catch (e) {
+      console.error("Addon catalog fetch failed:", e);
+      return [];
+    }
+  }
+
   const type = filter === "series" ? "series" : "movie";
   const url = `${CINEMETA_BASE}/catalog/${type}/top.json`;
 
