@@ -13,7 +13,7 @@ export const getSettingsSchema = async function ({
       key: "newStremioUrl",
       type: "text",
       label: "➕ Naya Stremio Addon URL daalein",
-      description: "Yahan manifest.json URL paste karke Save karein. Save karte hi yeh niche apne naam ke saath add ho jayega aur yeh box khali ho jayega.",
+      description: "URL paste karke Save karein. Add hone ke baad yeh box khali ho jayega.",
       defaultValue: "",
       placeholder: "https://example.com/manifest.json",
     },
@@ -24,8 +24,15 @@ export const getSettingsSchema = async function ({
       key: addon.id,
       type: "text",
       label: `✅ ${addon.name}`,
-      description: "Is addon ko delete karne ke liye is box ka URL khali karke Save karein.",
+      description: "Delete karne ke liye ya toh niche wala Delete toggle ON karo, ya is box mein DELETE likho, ya URL khali chhod do.",
       defaultValue: addon.url,
+    });
+    fields.push({
+      key: `${addon.id}_delete`,
+      type: "toggle",
+      label: `🗑️ Delete ${addon.name}`,
+      description: `ON karke Save karoge toh ${addon.name} hat jayega.`,
+      defaultValue: false,
     });
   }
 

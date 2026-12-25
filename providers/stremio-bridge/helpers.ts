@@ -41,7 +41,42 @@ export const syncAddons = async (
     } catch {}
   }
 
-  // 1. Upar wale "newStremioUrl" box ko promote karo
+  // 1. Legacy keys ko migrate karo (purane URL yahan atke the)
+  const legacyKeys = ["stremioUrl1", "stremioUrl2", "stremioUrl3", "stremioUrl4", "stremioUrl5", "stremioUrl6"];
+  for (const k of legacyKeys) {
+    const val = ((await kvStore.get<string>(k)) || "").trim();
+    if (val.startsWith("http")) {
+      const norm = normalizeBaseUrl(val);
+      if (!list.some((a) => normalizeBaseUrl(a.url) === norm)) {
+        const name = await fetchAddonName(val, providerContext);
+        list.push({
+          id: "addon_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+          url: val,
+          name,
+        });
+      }
+      await kvStore.set(k, "");
+    }
+  }
+
+  const legacySingle = ((await kvStore.get<string>("stremioUrls")) || "").trim();
+  if (legacySingle) {
+    const parts = legacySingle.split(/[\n,]+/).map((u) => u.trim()).filter((u) => u.startsWith("http"));
+    for (const u of parts) {
+      const norm = normalizeBaseUrl(u);
+      if (!list.some((a) => normalizeBaseUrl(a.url) === norm)) {
+        const name = await fetchAddonName(u, providerContext);
+        list.push({
+          id: "addon_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+          url: u,
+          name,
+        });
+      }
+    }
+    await kvStore.set("stremioUrls", "");
+  }
+
+  // 2. Upar wale "newStremioUrl" box ko promote karo
   const newUrl = ((await kvStore.get<string>("newStremioUrl")) || "").trim();
   if (newUrl.startsWith("http")) {
     const norm = normalizeBaseUrl(newUrl);
@@ -57,13 +92,20 @@ export const syncAddons = async (
     await kvStore.set("newStremioUrl", "");
   }
 
-  // 2. Har addon ke box ko check karo (khali hua toh delete)
+  // 3. Delete toggle aur URL box check karo
   const updatedList: AddonItem[] = [];
   for (const item of list) {
+    const deleteFlag = await kvStore.get<boolean>(`${item.id}_delete`);
+    if (deleteFlag === true) {
+      await kvStore.set(`${item.id}_delete`, false);
+      await kvStore.set(item.id, "");
+      continue;
+    }
+
     const fieldVal = await kvStore.get<string>(item.id);
     if (typeof fieldVal === "string") {
       const trimmed = fieldVal.trim();
-      if (!trimmed || !trimmed.startsWith("http")) {
+      if (!trimmed || !trimmed.startsWith("http") || /^(delete|del|remove)$/i.test(trimmed)) {
         continue; // Delete
       }
       if (normalizeBaseUrl(trimmed) !== normalizeBaseUrl(item.url)) {
@@ -77,7 +119,6 @@ export const syncAddons = async (
     }
   }
 
-  // Duplicate URLs hatao
   const seen = new Set<string>();
   const finalList = updatedList.filter((a) => {
     const n = normalizeBaseUrl(a.url);
@@ -93,14 +134,5 @@ export const syncAddons = async (
 export const getAllAddonUrls = async (
   providerContext: ProviderContext
 ): Promise<AddonItem[]> => {
-  const list = await syncAddons(providerContext);
-  const legacyKeys = ["stremioUrl1", "stremioUrl2", "stremioUrl3", "stremioUrl4", "stremioUrl5", "stremioUrl6"];
-  for (const k of legacyKeys) {
-    const val = ((await providerContext.kvStore.get<string>(k)) || "").trim();
-    if (val.startsWith("http") && !list.some((a) => normalizeBaseUrl(a.url) === normalizeBaseUrl(val))) {
-      const name = await fetchAddonName(val, providerContext);
-      list.push({ id: k, url: val, name });
-    }
-  }
-  return list;
+  return await syncAddons(providerContext);
 };
