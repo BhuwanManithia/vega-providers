@@ -23,19 +23,15 @@ export const getPosts = async function ({
 }): Promise<Post[]> {
   const { axios, commonHeaders } = providerContext;
   const type = filter === "series" ? "series" : "movie";
-
   const url = `${CINEMETA_BASE}/catalog/${type}/top.json`;
 
   try {
-    const res = await axios.get(url, {
-      signal,
-      headers: { ...commonHeaders },
-    });
+    const res = await axios.get(url, { signal, headers: { ...commonHeaders } });
     const metas = res.data?.metas || [];
     if (page && page > 1) return [];
     return metas.slice(0, 60).map(mapMetaToPost);
   } catch (e) {
-    console.error("HdHub getPosts error:", e);
+    console.error("Stremio Bridge getPosts error:", e);
     return [];
   }
 };
@@ -62,14 +58,10 @@ export const getSearchPosts = async function ({
 
   try {
     const responses = await Promise.all(
-      urls.map((u) =>
-        axios.get(u, { signal, headers: { ...commonHeaders } }).catch(() => null)
-      )
+      urls.map((u) => axios.get(u, { signal, headers: { ...commonHeaders } }).catch(() => null))
     );
-
     const results: Post[] = [];
     const seen = new Set<string>();
-
     for (const res of responses) {
       const metas = res?.data?.metas || [];
       for (const item of metas) {
@@ -79,10 +71,9 @@ export const getSearchPosts = async function ({
         }
       }
     }
-
     return results;
   } catch (e) {
-    console.error("HdHub getSearchPosts error:", e);
+    console.error("Stremio Bridge getSearchPosts error:", e);
     return [];
   }
 };

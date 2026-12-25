@@ -11,14 +11,7 @@ export const getMeta = async function ({
   providerContext: ProviderContext;
 }): Promise<Info> {
   const { axios, commonHeaders } = providerContext;
-
-  let id = link.trim();
-  if (id.startsWith("http://") || id.startsWith("https://")) {
-    const parts = id.split("/").filter(Boolean);
-    id = parts[parts.length - 1];
-  }
-
-  const isSeries = id.includes(":") ? id.includes("series") : false;
+  const id = link.trim();
 
   const fetchMetaForType = async (metaType: "movie" | "series") => {
     const url = `${CINEMETA_BASE}/meta/${metaType}/${encodeURIComponent(id)}.json`;
@@ -29,7 +22,6 @@ export const getMeta = async function ({
   try {
     let meta = await fetchMetaForType("movie");
     let detectedType: "movie" | "series" = "movie";
-
     if (!meta) {
       meta = await fetchMetaForType("series");
       detectedType = "series";
@@ -37,28 +29,40 @@ export const getMeta = async function ({
 
     if (!meta) {
       return {
-        title: "HdHub Content",
+        title: "Stremio Content",
         image: "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba",
-        synopsis: "Details not found on Cinemeta. You can still try streaming.",
+        synopsis: "Details not found on Cinemeta.",
         imdbId: id.startsWith("tt") ? id : "",
         type: "movie",
         linkList: [
           {
-            title: "HdHub Links",
+            title: "Stremio Streams",
             quality: "Auto",
             directLinks: [
-              {
-                title: "Play on HdHub",
-                link: id,
-                type: "movie",
-              },
+              { title: "Play Now", link: id, type: "movie" },
             ],
           },
         ],
       };
     }
 
-    const rawType = meta.type === "series" ? "series" : detectedType;
+    const directLinks: any[] = [];
+    if (detectedType === "series" && Array.isArray(meta.videos) && meta.videos.length > 0) {
+      for (const v of meta.videos.slice(0, 150)) {
+        directLinks.push({
+          title: `S${v.season} E${v.episode} - ${v.title || v.name || ""}`.trim(),
+          link: v.id,
+          type: "series",
+          image: v.thumbnail,
+        });
+      }
+    } else {
+      directLinks.push({
+        title: `Play ${meta.name || "Now"}`,
+        link: id,
+        type: detectedType,
+      });
+    }
 
     return {
       title: meta.name || "Untitled",
@@ -67,42 +71,32 @@ export const getMeta = async function ({
       logo: meta.logo,
       synopsis: meta.description || "No description available.",
       imdbId: meta.imdb_id || (meta.id?.startsWith("tt") ? meta.id : ""),
-      type: rawType,
+      type: detectedType,
       tags: Array.isArray(meta.genres) ? meta.genres : [],
       cast: Array.isArray(meta.cast) ? meta.cast : [],
       rating: meta.imdbRating ? String(meta.imdbRating) : undefined,
       linkList: [
         {
-          title: "HdHub Streams",
+          title: detectedType === "series" ? "Episodes" : "Stremio Streams",
           quality: "Auto",
-          directLinks: [
-            {
-              title: `Play ${meta.name || "Now"}`,
-              link: id,
-              type: rawType === "series" ? "series" : "movie",
-            },
-          ],
+          directLinks,
         },
       ],
     };
   } catch (e) {
-    console.error("HdHub getMeta error:", e);
+    console.error("Stremio Bridge getMeta error:", e);
     return {
-      title: "HdHub Content",
+      title: "Stremio Content",
       image: "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba",
-      synopsis: "Failed to load metadata, but you can try fetching streams.",
+      synopsis: "Failed to load metadata.",
       imdbId: id.startsWith("tt") ? id : "",
       type: "movie",
       linkList: [
         {
-          title: "HdHub Links",
+          title: "Stremio Streams",
           quality: "Auto",
           directLinks: [
-            {
-              title: "Play on HdHub",
-              link: id,
-              type: "movie",
-            },
+            { title: "Play Now", link: id, type: "movie" },
           ],
         },
       ],

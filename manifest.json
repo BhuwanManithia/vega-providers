@@ -1,11 +1,11 @@
 [
   {
-    "display_name": "HdHub",
-    "value": "hdhub",
+    "display_name": "Stremio Bridge",
+    "value": "stremio-bridge",
     "version": "1.0",
     "icon": "",
     "type": "global",
-    "hasSettings": false,
+    "hasSettings": true,
     "disabled": false
   }
 ]
